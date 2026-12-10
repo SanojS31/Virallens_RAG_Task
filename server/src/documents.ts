@@ -89,3 +89,13 @@ documents.delete("/:id", async (req, res) => {
     if (!found) return void res.status(404).json({ error: "Not found" });
     res.status(204).end();
 });
+
+documents.get("/:id/file", async (req, res) => {
+    const id = z.uuid().safeParse(req.params.id);
+    const { rows } = id.success
+        ? await db.query("SELECT file FROM documents WHERE id = $1 AND user_id = $2", [id.data, res.locals.userId])
+        : { rows: [] };
+    if (!rows[0]) return void res.status(404).json({ error: "Not found" });
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" });
+    res.type("application/pdf").send(rows[0].file);
+});
