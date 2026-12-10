@@ -4,8 +4,9 @@ import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { db } from "./db.js";
+import { randomBytes } from "node:crypto";
 
-const secret = process.env.JWT_SECRET ?? "";
+const secret = process.env.JWT_SECRET || randomBytes(32).toString("hex");
 if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
 
 const credentials = z.object({

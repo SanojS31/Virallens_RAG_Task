@@ -11,8 +11,26 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./server/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d docchat"]
+      test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d docchat" ]
       interval: 5s
-      retries: 10
+      retries: 20
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-localdev}@db:5432/docchat
+      JWT_SECRET: ${JWT_SECRET:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Add GEMINI_API_KEY to .env}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - server
+    restart: unless-stopped
 volumes:
   pgdata:
