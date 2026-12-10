@@ -45,4 +45,4 @@ CREATE TABLE message_sources (
   message_id uuid REFERENCES messages ON DELETE CASCADE,
   document_id uuid REFERENCES documents ON DELETE CASCADE,
   PRIMARY KEY (message_id, document_id)
-);
+);CREATE UNIQUE INDEX ON documents (replaces_id);
