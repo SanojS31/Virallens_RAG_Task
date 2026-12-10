@@ -21,6 +21,17 @@ If sources disagree, say so and cite both.`;
 
 const normalize = (text: string) => text.toLowerCase().replace(/[|*_#`\s]+/g, " ").trim();
 
+export async function retrieve(userId: string, vector: number[]) {
+    const { rows } = await db.query(
+        `SELECT c.document_id, d.name, c.page, c.content
+     FROM chunks c JOIN documents d ON d.id = c.document_id AND d.user_id = c.user_id
+     WHERE c.user_id = $1 AND d.status = 'ready'
+     ORDER BY c.embedding <=> $2 LIMIT 12`,
+        [userId, JSON.stringify(vector)],
+    );
+    return rows;
+}
+
 export const chat = Router();
 chat.use(requireUser);
 
@@ -39,13 +50,7 @@ chat.post("/", rateLimit({ windowMs: 60_000, limit: 15 }), async (req, res) => {
     const userId = res.locals.userId;
 
     const [vector] = await embed([question], "RETRIEVAL_QUERY");
-    const { rows: sources } = await db.query(
-        `SELECT c.document_id, d.name, c.page, c.content
-     FROM chunks c JOIN documents d ON d.id = c.document_id AND d.user_id = c.user_id
-     WHERE c.user_id = $1 AND d.status = 'ready'
-     ORDER BY c.embedding <=> $2 LIMIT 12`,
-        [userId, JSON.stringify(vector)],
-    );
+    const sources = await retrieve(userId, vector);
 
     let answer = NOT_FOUND;
     let citations: { documentId: string; name: string; page: number; quote: string }[] = [];

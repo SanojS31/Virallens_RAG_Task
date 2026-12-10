@@ -42,6 +42,26 @@ async function readPages(file: Buffer) {
     return pages;
 }
 
+export async function publish(
+    doc: { id: string; user_id: string },
+    chunks: { page: number; content: string }[],
+    vectors: number[][],
+) {
+    await transaction(async (client) => {
+        const current = await client.query("SELECT replaces_id FROM documents WHERE id = $1 FOR UPDATE", [doc.id]);
+        if (!current.rowCount) return; // deleted while processing
+        for (const [i, chunk] of chunks.entries()) {
+            await client.query(
+                "INSERT INTO chunks (document_id, user_id, page, content, embedding) VALUES ($1, $2, $3, $4, $5)",
+                [doc.id, doc.user_id, chunk.page, chunk.content, JSON.stringify(vectors[i])],
+            );
+        }
+        await client.query("UPDATE documents SET status = 'ready' WHERE id = $1", [doc.id]);
+        const oldId = current.rows[0].replaces_id;
+        if (oldId) await removeDocuments(client, doc.user_id, [oldId]);
+    });
+}
+
 async function processNext() {
     const { rows } = await db.query(
         `UPDATE documents SET status = 'processing' WHERE id =
@@ -58,19 +78,7 @@ async function processNext() {
         if (!chunks.length) throw new Error("No readable text found");
         const vectors = await embed(chunks.map((c) => `${doc.name}\n${c.content}`), "RETRIEVAL_DOCUMENT");
 
-        await transaction(async (client) => {
-            const current = await client.query("SELECT replaces_id FROM documents WHERE id = $1 FOR UPDATE", [doc.id]);
-            if (!current.rowCount) return; // deleted while processing
-            for (const [i, chunk] of chunks.entries()) {
-                await client.query(
-                    "INSERT INTO chunks (document_id, user_id, page, content, embedding) VALUES ($1, $2, $3, $4, $5)",
-                    [doc.id, doc.user_id, chunk.page, chunk.content, JSON.stringify(vectors[i])],
-                );
-            }
-            await client.query("UPDATE documents SET status = 'ready' WHERE id = $1", [doc.id]);
-            const oldId = current.rows[0].replaces_id;
-            if (oldId) await removeDocuments(client, doc.user_id, [oldId]);
-        });
+        await publish(doc, chunks, vectors);
     } catch (error) {
         console.error("Processing failed", doc.id, (error as Error).name, (error as { status?: number }).status ?? "");
         const status = (error as { status?: number }).status;
