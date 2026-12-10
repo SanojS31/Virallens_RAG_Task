@@ -2,6 +2,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { auth } from "./auth.js";
 import { documents } from "./documents.js";
+import { startWorker } from "./worker.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -11,3 +12,4 @@ app.use("/api/auth", auth);
 app.use("/api/documents", documents);
 
 app.listen(4000, () => console.log("API on http://localhost:4000"));
+await startWorker();
