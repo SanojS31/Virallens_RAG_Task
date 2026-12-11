@@ -67,6 +67,7 @@ chat.post("/", rateLimit({ windowMs: 60_000, limit: 15 }), async (req, res) => {
                     responseJsonSchema: z.toJSONSchema(Reply),
                 },
             }),
+            2000,
         );
         const reply = Reply.parse(JSON.parse(response.text ?? ""));
         const verified = reply.citations.every((c) => {
