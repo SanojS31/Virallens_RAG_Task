@@ -76,10 +76,15 @@ chat.post("/", rateLimit({ windowMs: 60_000, limit: 15 }), async (req, res) => {
         });
         if (reply.found && reply.citations.length && verified) {
             answer = reply.answer;
-            citations = reply.citations.map((c) => {
+            const byPage = new Map<string, (typeof citations)[number]>();
+            for (const c of reply.citations) {
                 const s = sources[c.source - 1];
-                return { documentId: s.document_id, name: s.name, page: s.page, quote: c.quote };
-            });
+                const key = `${s.document_id}:${s.page}`;
+                const seen = byPage.get(key);
+                if (seen) seen.quote += `\n${c.quote}`;
+                else byPage.set(key, { documentId: s.document_id, name: s.name, page: s.page, quote: c.quote });
+            }
+            citations = [...byPage.values()];
         }
     }
 
