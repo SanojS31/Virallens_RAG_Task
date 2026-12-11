@@ -36,6 +36,13 @@ documents.get("/", async (_req, res) => {
 
 documents.post("/", upload, async (req, res) => {
     if (!isPdf(req.file)) return void res.status(400).json({ error: "Upload a PDF file" });
+    const same = await db.query("SELECT 1 FROM documents WHERE user_id = $1 AND name = $2 LIMIT 1", [
+        res.locals.userId,
+        req.file!.originalname,
+    ]);
+    if (same.rowCount) {
+        return void res.status(409).json({ error: "You already have a file with this name. Use Replace on it, or rename the new file." });
+    }
     const { rows } = await db.query(
         "INSERT INTO documents (user_id, name, file) VALUES ($1, $2, $3) RETURNING id, name, status",
         [res.locals.userId, req.file!.originalname, req.file!.buffer],
